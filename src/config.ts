@@ -35,4 +35,4 @@ export const INVITATION = {
  * After deploying code.gs, paste the "/exec" URL here.
  */
 export const GOOGLE_SCRIPT_URL =
-  "https://script.google.com/macros/s/AKfycbx6tVTRxM0Fjc10fR0a35PjSjb9JJN-9F7zDpxyJvVMhdZ3A-_rOkAV8x8Cwpeqfp5NLw/exec";
+  "https://script.google.com/macros/s/AKfycbzCINsyAumPyki71WxtG7nonDqL1on2gD21n7uU9z1XAKBRkyXWbzK8OCtiShy53NhBog/exec";
