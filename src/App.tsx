@@ -1,37 +1,41 @@
 import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Sparkles, MapPin, Calendar, Clock, ChevronDown } from "lucide-react";
-
-const INVITATION = {
-  couple: {
-    bride: "සචිනි",
-    groom: "කසුන්",
-    brideFull: "සචිනි නෙත්මි දිසානායක",
-    groomFull: "කසුන් තරංග බණ්ඩාර",
-  },
-  date: {
-    displayNumeric: "19 . 03 . 2027",
-    displayLong: "වර්ෂ 2027 ක් වූ මාර්තු මස 19 වන දින",
-    countdownTarget: "2027-03-19T10:10:00+05:30",
-  },
-  time: {
-    ceremonyStart: "පෙ.ව. 10:10",
-    ceremonyEnd: "ප.ව. 3:30",
-    registration: "පෙ.ව. 10:45",
-    welcome: "පෙ.ව. 9:30",
-  },
-  venue: {
-    name: "Grandeeza Hotel",
-    city: "Negombo",
-    mapQuery: "Grandeeza Hotel, Negombo",
-    googleMapsLink: "https://maps.app.goo.gl/oFXbL74vBvHcvBX69",
-  },
-  rsvpContacts: [],
-} as const;
+import { Sparkles, MapPin, Calendar, Clock, Heart, Send } from "lucide-react";
+import { INVITATION, GOOGLE_SCRIPT_URL } from "./config";
+import { readGuestNameFromUrl } from "./guest";
 
 const backgroundMusic = "/handawaka-various-artists.mp3";
-const googleScriptUrl =
-  "https://script.google.com/macros/s/AKfycbx6tVTRxM0Fjc10fR0a35PjSjb9JJN-9F7zDpxyJvVMhdZ3A-_rOkAV8x8Cwpeqfp5NLw/exec";
+
+type SubmitStatus = "idle" | "sending" | "success" | "error";
+
+/**
+ * Sends a form-encoded POST to the Apps Script web app.
+ * Falls back to an opaque "no-cors" request if the browser blocks reading the response.
+ */
+async function submitToGoogleSheet(payload: Record<string, string>) {
+  if (!GOOGLE_SCRIPT_URL) {
+    throw new Error("Google Script URL is not configured");
+  }
+
+  const body = new URLSearchParams(payload);
+  let response: Response;
+
+  try {
+    response = await fetch(GOOGLE_SCRIPT_URL, { method: "POST", body });
+  } catch {
+    await fetch(GOOGLE_SCRIPT_URL, { method: "POST", body, mode: "no-cors" });
+    return;
+  }
+
+  if (!response.ok) {
+    throw new Error(`Request failed (${response.status})`);
+  }
+
+  const result = await response.json().catch(() => null);
+  if (result && result.ok === false) {
+    throw new Error(result.message || "Save failed");
+  }
+}
 
 const publicImagePath = (fileName: string) => `/images/${fileName.replaceAll(" ", "%20")}`;
 const preImagePath = (fileName: string) => `/pre/${fileName.replaceAll(" ", "%20")}`;
@@ -263,33 +267,19 @@ export default function WeddingInvitation() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasAttemptedAutoplay, setHasAttemptedAutoplay] = useState(false);
 
-  const searchParams = new URLSearchParams(window.location.search);
-  const guestName = searchParams.get("to");
+  const [guestName] = useState(() => readGuestNameFromUrl());
 
-  const [rsvpForm, setRsvpForm] = useState({
-    name: "",
-    guests: "1",
-  });
+  const emptyRsvp = { name: "", phone: "", attendance: "attending", guests: "1" };
+  const [rsvpForm, setRsvpForm] = useState(emptyRsvp);
+  const [rsvpStatus, setRsvpStatus] = useState<SubmitStatus>("idle");
 
-  const [rsvpStatus, setRsvpStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
+  const [wishForm, setWishForm] = useState({ name: "", message: "" });
+  const [wishStatus, setWishStatus] = useState<SubmitStatus>("idle");
 
   const audioRef = React.useRef<HTMLAudioElement>(null);
   const introVideoRef = React.useRef<HTMLVideoElement>(null);
 
-  const submitToGoogleSheet = async (payload: Record<string, string>) => {
-    if (!googleScriptUrl) {
-      throw new Error("Google Script URL tl ilid ke;");
-    }
-
-    const response = await fetch(googleScriptUrl, {
-      method: "POST",
-      body: new URLSearchParams(payload),
-    });
-
-    if (!response.ok) {
-      throw new Error("b,a,Su id¾:l fkdùh");
-    }
-  };
+  const isAttending = rsvpForm.attendance === "attending";
 
   const handleRsvpSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -305,17 +295,47 @@ export default function WeddingInvitation() {
       await submitToGoogleSheet({
         action: "rsvp",
         name: rsvpForm.name.trim(),
-        guests: rsvpForm.guests,
-        dietaryNotes: "",
+        phone: rsvpForm.phone.trim(),
+        attendance: rsvpForm.attendance,
+        guests: isAttending ? rsvpForm.guests : "0",
+        invitedAs: guestName ?? "",
       });
 
       setRsvpStatus("success");
-      setRsvpForm({ name: "", guests: "1" });
+      setRsvpForm(emptyRsvp);
     } catch {
       setRsvpStatus("error");
     }
   };
 
+  const handleWishSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    if (!wishForm.name.trim() || !wishForm.message.trim()) {
+      setWishStatus("error");
+      return;
+    }
+
+    setWishStatus("sending");
+
+    try {
+      await submitToGoogleSheet({
+        action: "wish",
+        name: wishForm.name.trim(),
+        message: wishForm.message.trim(),
+        invitedAs: guestName ?? "",
+      });
+
+      setWishStatus("success");
+      setWishForm({ name: "", message: "" });
+    } catch {
+      setWishStatus("error");
+    }
+  };
+
+  const fieldClass =
+    "w-full bg-white/80 border border-[#4a5741]/20 rounded-2xl px-5 py-3.5 text-[#2a3324] placeholder:text-[#4a5741]/40 focus:outline-none focus:border-[#b7563c]/60 focus:ring-2 focus:ring-[#b7563c]/15 transition-all";
+  const labelClass = "block text-xs tracking-[0.3em] font-bold text-[#4a5741]/60 mb-2";
 
 
   const toggleMusic = () => {
@@ -535,13 +555,26 @@ export default function WeddingInvitation() {
 
               <div className="relative z-10 w-full max-w-5xl px-6 text-center mt-12 md:mt-0">
                 {guestName && (
-                  <motion.p
+                  <motion.div
                     initial={{ opacity: 0, y: -10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="text-lg md:text-xl font-bold text-[#4a5741] mb-2 drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]"
+                    transition={{ duration: 0.8 }}
+                    className="mx-auto max-w-xl flex flex-col items-center gap-2 drop-shadow-[0_0_10px_rgba(255,255,255,0.9)]"
                   >
-                    {guestName}
-                  </motion.p>
+                    <span className="text-xs md:text-sm tracking-[0.35em] uppercase text-[#4a5741]/80 font-bold">
+                      We cordially invite
+                    </span>
+                    <div className="flex items-center gap-3">
+                      <div className="h-px w-8 md:w-12 bg-[#b7563c]/50" />
+                      <span className="text-2xl md:text-4xl italic font-bold text-[#b7563c] break-words">
+                        {guestName}
+                      </span>
+                      <div className="h-px w-8 md:w-12 bg-[#b7563c]/50" />
+                    </div>
+                    <span className="text-sm md:text-base tracking-[0.15em] text-[#4a5741]/80 font-medium">
+                      to celebrate our special day with us.
+                    </span>
+                  </motion.div>
                 )}
 
                 <motion.div
@@ -796,6 +829,200 @@ export default function WeddingInvitation() {
 
 
 
+
+            <section id="rsvp" className="w-full relative overflow-hidden bg-transparent pt-14 md:pt-32 pb-6 md:pb-10">
+              <div className="container mx-auto px-6 max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-8 md:gap-10">
+                {/* RSVP */}
+                <motion.div
+                  initial={{ opacity: 0, y: 24 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  className="relative bg-gradient-to-b from-white to-[#fcfaf6] rounded-3xl border border-[#b7563c]/25 shadow-[0_0_50px_-12px_rgba(74,87,65,0.25)] p-7 md:p-10 overflow-hidden"
+                >
+                  <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-[#4a5741] via-[#7d8b74] to-[#4a5741]" />
+
+                  <div className="text-center mb-8 space-y-3">
+                    <Calendar className="w-6 h-6 text-[#b7563c] mx-auto" />
+                    <h2 className="text-3xl md:text-4xl text-[#4a5741] font-bold">පැමිණීම තහවුරු කරන්න</h2>
+                    <p className="text-sm text-[#4a5741]/60 tracking-[0.1em]">
+                      ඔබගේ පැමිණීම පිළිබඳව අපට දන්වන්න
+                    </p>
+                  </div>
+
+                  {rsvpStatus === "success" ? (
+                    <div className="text-center py-10 space-y-4">
+                      <Heart className="w-10 h-10 text-[#b7563c] mx-auto fill-[#b7563c]/20" />
+                      <p className="text-xl text-[#4a5741] font-bold">ස්තූතියි!</p>
+                      <p className="text-sm text-[#4a5741]/70">ඔබගේ පිළිතුර අපට ලැබුණා.</p>
+                      <button
+                        type="button"
+                        onClick={() => setRsvpStatus("idle")}
+                        className="text-xs tracking-[0.2em] text-[#b7563c] border-b border-[#b7563c]/40 pb-0.5"
+                      >
+                        තවත් පිළිතුරක් යවන්න
+                      </button>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleRsvpSubmit} className="space-y-5 text-left">
+                      <div>
+                        <label htmlFor="rsvp-name" className={labelClass}>ඔබගේ නම *</label>
+                        <input
+                          id="rsvp-name"
+                          type="text"
+                          required
+                          maxLength={120}
+                          value={rsvpForm.name}
+                          onChange={(e) => setRsvpForm({ ...rsvpForm, name: e.target.value })}
+                          className={fieldClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="rsvp-phone" className={labelClass}>දුරකථන අංකය</label>
+                        <input
+                          id="rsvp-phone"
+                          type="tel"
+                          maxLength={30}
+                          value={rsvpForm.phone}
+                          onChange={(e) => setRsvpForm({ ...rsvpForm, phone: e.target.value })}
+                          className={fieldClass}
+                        />
+                      </div>
+
+                      <div>
+                        <span className={labelClass}>ඔබ සහභාගී වන්නේද?</span>
+                        <div className="grid grid-cols-2 gap-3">
+                          {[
+                            { value: "attending", label: "සහභාගී වෙමි" },
+                            { value: "declined", label: "සහභාගී විය නොහැක" },
+                          ].map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => setRsvpForm({ ...rsvpForm, attendance: opt.value })}
+                              className={`rounded-2xl px-3 py-3 text-sm font-bold border transition-all ${rsvpForm.attendance === opt.value
+                                ? "bg-[#4a5741] text-white border-[#4a5741]"
+                                : "bg-white/80 text-[#4a5741] border-[#4a5741]/20 hover:border-[#4a5741]/50"
+                                }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {isAttending && (
+                        <div>
+                          <label htmlFor="rsvp-guests" className={labelClass}>පැමිණෙන සංඛ්‍යාව</label>
+                          <select
+                            id="rsvp-guests"
+                            value={rsvpForm.guests}
+                            onChange={(e) => setRsvpForm({ ...rsvpForm, guests: e.target.value })}
+                            className={fieldClass}
+                          >
+                            {["1", "2", "3", "4", "5", "6"].map((n) => (
+                              <option key={n} value={n}>{n}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {rsvpStatus === "error" && (
+                        <p className="text-sm text-[#b7563c] text-center">
+                          යැවීමට නොහැකි විය. කරුණාකර නැවත උත්සාහ කරන්න.
+                        </p>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={rsvpStatus === "sending"}
+                        className="w-full flex items-center justify-center gap-2 bg-[#4a5741] hover:bg-[#3d4836] disabled:opacity-60 text-white font-bold tracking-[0.25em] py-4 rounded-full transition-colors"
+                      >
+                        <Send className="w-4 h-4" />
+                        {rsvpStatus === "sending" ? "යවමින්..." : "යවන්න"}
+                      </button>
+                    </form>
+                  )}
+                </motion.div>
+
+                {/* Wishes (saved to Google Sheet only, not shown on the site) */}
+                <motion.div
+                  initial={{ opacity: 0, y: 24 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: 0.1 }}
+                  className="relative bg-gradient-to-b from-white to-[#fcfaf6] rounded-3xl border border-[#b7563c]/25 shadow-[0_0_50px_-12px_rgba(74,87,65,0.25)] p-7 md:p-10 overflow-hidden"
+                >
+                  <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-[#b7563c] via-[#d27658] to-[#b7563c]" />
+
+                  <div className="text-center mb-8 space-y-3">
+                    <Heart className="w-6 h-6 text-[#b7563c] mx-auto" />
+                    <h2 className="text-3xl md:text-4xl text-[#4a5741] font-bold">සුබ පැතුම්</h2>
+                    <p className="text-sm text-[#4a5741]/60 tracking-[0.1em]">
+                      ඔබගේ ආදරණීය සුබ පැතුම අප වෙත එවන්න
+                    </p>
+                  </div>
+
+                  {wishStatus === "success" ? (
+                    <div className="text-center py-10 space-y-4">
+                      <Heart className="w-10 h-10 text-[#b7563c] mx-auto fill-[#b7563c]/20" />
+                      <p className="text-xl text-[#4a5741] font-bold">ස්තූතියි!</p>
+                      <p className="text-sm text-[#4a5741]/70">ඔබගේ සුබ පැතුම අපට ලැබුණා.</p>
+                      <button
+                        type="button"
+                        onClick={() => setWishStatus("idle")}
+                        className="text-xs tracking-[0.2em] text-[#b7563c] border-b border-[#b7563c]/40 pb-0.5"
+                      >
+                        තවත් සුබ පැතුමක් යවන්න
+                      </button>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleWishSubmit} className="space-y-5 text-left">
+                      <div>
+                        <label htmlFor="wish-name" className={labelClass}>ඔබගේ නම *</label>
+                        <input
+                          id="wish-name"
+                          type="text"
+                          required
+                          maxLength={120}
+                          value={wishForm.name}
+                          onChange={(e) => setWishForm({ ...wishForm, name: e.target.value })}
+                          className={fieldClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="wish-message" className={labelClass}>ඔබගේ සුබ පැතුම *</label>
+                        <textarea
+                          id="wish-message"
+                          required
+                          rows={6}
+                          maxLength={1000}
+                          value={wishForm.message}
+                          onChange={(e) => setWishForm({ ...wishForm, message: e.target.value })}
+                          className={`${fieldClass} resize-none`}
+                        />
+                      </div>
+
+                      {wishStatus === "error" && (
+                        <p className="text-sm text-[#b7563c] text-center">
+                          යැවීමට නොහැකි විය. කරුණාකර නැවත උත්සාහ කරන්න.
+                        </p>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={wishStatus === "sending"}
+                        className="w-full flex items-center justify-center gap-2 bg-[#b7563c] hover:bg-[#a04a33] disabled:opacity-60 text-white font-bold tracking-[0.25em] py-4 rounded-full transition-colors"
+                      >
+                        <Send className="w-4 h-4" />
+                        {wishStatus === "sending" ? "යවමින්..." : "සුබ පැතුම යවන්න"}
+                      </button>
+                    </form>
+                  )}
+                </motion.div>
+              </div>
+            </section>
 
             <section className="w-full relative overflow-hidden bg-transparent py-14 md:py-32">
               <div className="container mx-auto px-6 max-w-5xl text-center">
