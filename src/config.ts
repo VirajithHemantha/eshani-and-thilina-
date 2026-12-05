@@ -5,27 +5,32 @@
  */
 export const INVITATION = {
   couple: {
-    bride: "සචිනි",
-    groom: "කසුන්",
-    brideFull: "සචිනි නෙත්මි දිසානායක",
-    groomFull: "කසුන් තරංග බණ්ඩාර",
+    bride: "ඒෂානි",
+    groom: "තිළිණ",
+    brideFull: "ඒෂානි",
+    groomFull: "තිළිණ",
+  },
+  parents: {
+    brideFather: "ජයසේන හබරගොඩ",
+    brideMother: "රමණි රත්නායක",
+    groomFather: "ශාන්ත හෙට්ටිආරච්චි",
+    groomMother: "ශ්‍රියානි හෙට්ටිආරච්චි",
   },
   date: {
-    displayNumeric: "19 . 03 . 2027",
-    displayLong: "වර්ෂ 2027 ක් වූ මාර්තු මස 19 වන දින",
-    countdownTarget: "2027-03-19T10:10:00+05:30",
+    displayNumeric: "27 . 01 . 2027",
+    displayLong: "වර්ෂ 2027 ක් වූ ජනවාරි මස 27 වන දින",
+    countdownTarget: "2027-01-27T16:21:00+05:30",
   },
   time: {
-    ceremonyStart: "පෙ.ව. 10:10",
-    ceremonyEnd: "ප.ව. 3:30",
-    registration: "පෙ.ව. 10:45",
-    welcome: "පෙ.ව. 9:30",
+    ceremonyStart: "සවස 4.21",
+    registration: "සවස 6.17",
+    reception: "සවස 6.00",
   },
   venue: {
-    name: "Grandeeza Hotel",
-    city: "Negombo",
-    mapQuery: "Grandeeza Hotel, Negombo",
-    googleMapsLink: "https://maps.app.goo.gl/oFXbL74vBvHcvBX69",
+    name: "Wet Water Resort @ Grand Lotus Ballroom",
+    city: "ගම්පහ",
+    mapQuery: "Wet Water Resort, Gampaha",
+    googleMapsLink: "https://www.google.com/maps/search/?api=1&query=Wet+Water+Resort+Gampaha",
   },
   rsvpContacts: [],
 } as const;

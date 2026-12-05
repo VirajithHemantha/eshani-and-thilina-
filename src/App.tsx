@@ -654,14 +654,14 @@ export default function WeddingInvitation() {
 
                   <div className="text-[#4a5741] space-y-6 max-w-3xl mx-auto leading-relaxed text-base md:text-lg">
                     <p className="text-slate-700">
-                      ජයන්ත දිසානායක මහතාගේ සහ චන්ද්‍රා දිසානායක මහත්මියගේ ආදරණීය දියණිය වන
+                      {INVITATION.parents.brideFather} මහතාගේ සහ {INVITATION.parents.brideMother} මහත්මියගේ ආදරණීය දියණිය වන
                     </p>
                     <h3 className="text-3xl md:text-4xl font-bold text-[#b7563c] my-2">
                       {INVITATION.couple.brideFull}
                     </h3>
 
                     <p className="text-slate-700">
-                      සෙනරත් බණ්ඩාර මහතාගේ සහ මාලිනී කුමාරිහාමි මහත්මියගේ ආදරණීය පුත් වන
+                      {INVITATION.parents.groomFather} මහතාගේ සහ {INVITATION.parents.groomMother} මහත්මියගේ ආදරණීය පුත් වන
                     </p>
                     <h3 className="text-3xl md:text-4xl font-bold text-[#b7563c] my-2">
                       {INVITATION.couple.groomFull}
@@ -722,7 +722,13 @@ export default function WeddingInvitation() {
                             වේලාව
                           </div>
                           <div className="text-base md:text-lg text-[#4a5741] tracking-wide font-bold">
+                            {INVITATION.time.reception}
+                          </div>
+                          <div className="text-sm md:text-base text-[#4a5741]/80 mt-1">
                             පෝරුව චාරිත්‍ර {INVITATION.time.ceremonyStart}ට
+                          </div>
+                          <div className="text-sm md:text-base text-[#4a5741]/80">
+                            විවාහ ලියාපදිංචිය {INVITATION.time.registration}ට
                           </div>
                         </div>
                       </div>
@@ -736,7 +742,7 @@ export default function WeddingInvitation() {
                             ස්ථානය
                           </div>
                           <div className="text-base md:text-lg text-[#4a5741] tracking-wide font-bold">
-                            {INVITATION.venue.name}, {INVITATION.venue.city}
+                            {INVITATION.venue.city} {INVITATION.venue.name}
                           </div>
                           <a
                             href={INVITATION.venue.googleMapsLink}
